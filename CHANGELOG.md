@@ -5,6 +5,9 @@ All notable changes to SideInstaller are documented here.
 ## Unreleased
 
 ### Added
+- **Arabic.** SideInstaller now speaks Arabic (العربية): all 914 strings are translated, picked
+  automatically on an iPhone set to Arabic or chosen under Settings › Language. The interface
+  mirrors to read right to left while Arabic is on.
 - **Release notes in the app** (#173). About › Release notes, and "What's new" on the update
   banner, show what changed in each version, as written on its GitHub release, newest first. The
   version you're on and any newer ones are marked, and each links to its release page.
