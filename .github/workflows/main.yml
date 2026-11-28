@@ -1,0 +1,75 @@
+name: Build SideInstaller Arabic (unsigned IPA)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-arabic-ipa:
+    runs-on: xcode-27
+    timeout-minutes: 180
+    steps:
+      - name: Checkout Arabic source
+        uses: actions/checkout@v4
+
+      - name: Verify Xcode 27.1+ is active
+        shell: bash
+        run: |
+          set -euo pipefail
+          for app in /Applications/Xcode_27.1.app /Applications/Xcode_27.1_*.app; do
+            if [[ -d "$app" ]]; then
+              sudo xcode-select -s "$app/Contents/Developer"
+              break
+            fi
+          done
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Install Rust and XcodeGen tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v xcodegen >/dev/null || brew install xcodegen
+          command -v rustup >/dev/null || { echo 'rustup missing'; exit 1; }
+          rustup target add aarch64-apple-ios
+          xcodegen --version
+          rustc --version
+
+      - name: Validate all translations and Arabic source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/check_translations.py
+          swiftc ios-app/ArabicStrings.swift validation/check-arabic.swift -o "$RUNNER_TEMP/check-arabic"
+          "$RUNNER_TEMP/check-arabic"
+          swiftc -frontend -parse ios-app/ArabicStrings.swift ios-app/Localization.swift ios-app/SideInstallerApp.swift
+
+      - name: Build unsigned IPA from this checkout
+        shell: bash
+        env:
+          OUTPUT: ${{ github.workspace }}/artifacts/SideInstaller-Arabic-unsigned.ipa
+          MIN_IOS_SDK: '27.1'
+        run: |
+          set -euo pipefail
+          bash scripts/build-ipa.sh
+
+      - name: Check output and create checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 validation/check-ipa.py artifacts/SideInstaller-Arabic-unsigned.ipa
+          cd artifacts
+          shasum -a 256 SideInstaller-Arabic-unsigned.ipa > SHA256.txt
+          cat SHA256.txt
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SideInstaller-Arabic-unsigned-IPA
+          path: |
+            artifacts/SideInstaller-Arabic-unsigned.ipa
+            artifacts/SHA256.txt
+          if-no-files-found: error
+          retention-days: 14
